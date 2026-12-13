@@ -50,6 +50,19 @@ function session(force){
     await dbMeta('session',s);return s;
   });
 }
+// 自分の行を読む（GET）。handoff.js が、サーバー側の日別回答数を引き継ぎデータに入れるために使う
+async function select(path){
+  for(let attempt=0;;attempt++){
+    const s=await session(attempt>0),t=limit(20000);let r;
+    try{r=await fetch(cfg.url+path,{headers:hdr(s.access_token),signal:t.signal});}
+    catch(err){t.done();const e=new Error('ネットワークに接続できません');e.network=true;throw e;}
+    let j=null;try{j=await r.json();}catch{}
+    t.done();
+    if(r.status===401&&attempt===0)continue;
+    if(!r.ok){const e=new Error((j&&j.message)||'HTTP '+r.status);e.status=r.status;throw e;}
+    return j;
+  }
+}
 async function rpc(name,body){
   for(let attempt=0;;attempt++){
     const s=await session(attempt>0);
@@ -131,7 +144,7 @@ async function linkStatus(){
   try{return await rpc('link_status',{p_site:SITE});}catch(e){return netMsg(e);}
 }
 
-window.AKUMA_SYNC={state,kick,syncNow,ranking,link,unlink,linkStatus};
+window.AKUMA_SYNC={state,kick,syncNow,ranking,link,unlink,linkStatus,rpc,select}; // rpc・select は handoff.js（後継サイトへの引き継ぎ）が使う
 
 // 同期のきっかけ：回答 / どのボタンを押したとき / オンライン復帰 / 画面に戻ったとき / 定期チェック
 addEventListener('online',()=>{fails=0;syncNow();});
