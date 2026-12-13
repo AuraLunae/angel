@@ -12,7 +12,7 @@
 (function(){
 'use strict';
 const HCFG=window.AKUMA_HANDOFF||{};
-const SHOW=HCFG.show===true;   // true にするまで、引き継ぎの枠は出さない（#handoff で来ても何もしない）
+const SHOW=HCFG.show===true;   // true にするまで、ふだんの画面に引き継ぎの枠は出さない（後継サイトのリンク #handoff で来た人には、show に関係なく預けて返す）
 const okUrl=u=>{try{const x=new URL(u);return /^https:$/.test(x.protocol)||(x.protocol==='http:'&&/^(localhost|127\.0\.0\.1)$/.test(x.hostname));}catch(_){return false;}};
 // 受け取り先（後継サイトの受け取りページ）。何個でも書ける。
 //   to:'https://…'                                 … 1つ（名前は name）
@@ -189,11 +189,12 @@ function fromHash(){
 }
 
 async function init(){
-  if(!SHOW||!$('home'))return;   // show:true にするまでは何も出さない
+  if(!$('home'))return;
   let saved=null;try{saved=await dbMeta('handoff');}catch(_){}
   if(saved&&saved.expires_at&&new Date(saved.expires_at)<new Date())saved=null;
-  last=saved;render(saved);
-  fromHash();addEventListener('hashchange',fromHash);
+  last=saved;
+  if(SHOW)render(saved);   // show:false の間は、ふだんの画面に枠を出さない
+  fromHash();addEventListener('hashchange',fromHash);   // 後継サイトのリンクから来たときは、show に関係なく預けて返す（そのときだけ枠が出る）
 }
 window.AKUMA_HANDOFF_API={create,collect,summarize};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
